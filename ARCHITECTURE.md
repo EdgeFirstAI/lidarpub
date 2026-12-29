@@ -276,6 +276,8 @@ The LiDAR data socket requests a 16 MiB receive buffer with `SO_RCVBUFFORCE` (ne
 | `/imu` | Data | Drop |
 | `tf_static` | Background | Drop |
 
+Each subscriber's link queues up to 16 Zenoh batches of at most 64 KiB for the `DataHigh` topics, set in the Zenoh `Config` built by `args.rs`; the other priorities keep Zenoh's default of 2. A message larger than a batch is sent as fragments, one batch each. A cloud of 28,000 points takes 6 batches on `/points` and 8 on `/clusters`. A cloud that needs more than 16 is still sent, but waits for the link to drain while it is queued. When a link's queue is full and does not drain in time, Zenoh drops the message for that link only, without an error. Batches are allocated when first used, up to 1 MiB a link.
+
 ### Topic structure
 
 ```mermaid

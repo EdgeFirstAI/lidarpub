@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Each Zenoh link queues up to 16 batches for `lidar/points` and `lidar/clusters` instead of 2, so fewer scans are dropped when the CPU is busy. Messages are still dropped when the queue stays full.
 - PointCloud2 field datatypes come from the `edgefirst-schemas` `sensor_msgs::point_field` constants instead of a local enum (EDGEAI-2200).
 
 ### Removed

@@ -205,6 +205,7 @@ z_sub -k "${HOST}/lidar/imu"   # Robosense IMU only
 - Zenoh pub/sub with configurable QoS
 - Priority: `DataHigh` for point clouds, `Background` for transforms
 - Congestion control: `Drop` to prevent backpressure
+- Send queue: 16 batches of up to 64 KiB for each subscriber's link for point clouds; a cloud is dropped for a subscriber whose queue stays full
 
 **ROS2 Integration:**
 - Messages are CDR-serialized and compatible with ROS2 Humble
