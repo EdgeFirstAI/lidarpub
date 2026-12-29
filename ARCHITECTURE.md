@@ -447,7 +447,7 @@ pipeline avg over 100 frames (24967 pts): valid=0.2ms ground=9.3ms cluster=13.2m
 
 ### Scan counts
 
-`common::ScanCounter` counts the scans published on `{lidar_topic}/points` and, with clustering enabled, `{lidar_topic}/clusters`. It logs the totals since the service started at INFO after every 100 scans on the topic. `published` counts messages Zenoh accepted, including any it later drops under congestion. `failed` counts clustered scans that could not be encoded and messages Zenoh refused. Scans the clustering thread drains without processing are in neither count, so `clusters` can be lower than `points`.
+`common::ScanCounter` counts the scans published on `{lidar_topic}/points` and, with clustering enabled, `{lidar_topic}/clusters`. It logs the totals since the service started at INFO after every 100 scans on the topic. `published` counts messages Zenoh accepted, including any it later drops under congestion. `failed` counts scans that could not be encoded and messages Zenoh refused. Scans the clustering thread drains without processing are in neither count, so `clusters` can be lower than `points`.
 
 ```
 scans lidar/points: published=1200 failed=0

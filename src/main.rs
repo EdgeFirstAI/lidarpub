@@ -858,7 +858,9 @@ async fn publish_frame<F: LidarFrame>(
         let _ = tx_cluster.send((ranges, points, timestamp, imu_accel));
     }
 
-    let (msg, enc) = format_points(frame, timestamp, args.frame_id.clone())?;
+    let (msg, enc) = format_points(frame, timestamp, args.frame_id.clone()).inspect_err(|_| {
+        scans.record(false);
+    })?;
 
     let result = publish_cdr(points_publisher, msg, enc, ts_id, &timestamp).await;
     scans.record(result.is_ok());
