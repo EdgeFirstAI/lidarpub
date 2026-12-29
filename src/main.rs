@@ -755,6 +755,7 @@ async fn run_lidar_loop<D: LidarDriver, F: lidar::LidarFrameWriter + LidarFrame>
     let mut receiver = net::Receiver::new(LIDAR_RECV_BATCH, net::MAX_DATAGRAM);
     let ts_id = common::timestamp_id(&session);
     let mut rx_monitor = RxMonitor::new("LiDAR");
+    let mut scans = common::ScanCounter::new(points_publisher.key_expr());
 
     driver.set_host_latency(Duration::from_nanos(args.lidar_latency));
 
@@ -799,6 +800,7 @@ async fn run_lidar_loop<D: LidarDriver, F: lidar::LidarFrameWriter + LidarFrame>
                         ts_id,
                         &tx_cluster,
                         &latest_imu,
+                        &mut scans,
                     )
                     .await?;
                 }
@@ -818,7 +820,8 @@ async fn run_lidar_loop<D: LidarDriver, F: lidar::LidarFrameWriter + LidarFrame>
 type ClusterInput = (Vec<f32>, lidar::Points, Time, Option<(f32, f32, f32)>);
 
 /// Publishes a completed frame as a point cloud and hands it to the
-/// clustering thread when clustering is enabled.
+/// clustering thread when clustering is enabled. Counts the point cloud in
+/// `scans`.
 async fn publish_frame<F: LidarFrame>(
     frame: &F,
     args: &Args,
@@ -826,6 +829,7 @@ async fn publish_frame<F: LidarFrame>(
     ts_id: TimestampId,
     tx_cluster: &kanal::Sender<ClusterInput>,
     latest_imu: &Mutex<Option<(f32, f32, f32)>>,
+    scans: &mut common::ScanCounter,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let timestamp_ns = frame.timestamp();
     trace!(
@@ -856,7 +860,9 @@ async fn publish_frame<F: LidarFrame>(
 
     let (msg, enc) = format_points(frame, timestamp, args.frame_id.clone())?;
 
-    if let Err(e) = publish_cdr(points_publisher, msg, enc, ts_id, &timestamp).await {
+    let result = publish_cdr(points_publisher, msg, enc, ts_id, &timestamp).await;
+    scans.record(result.is_ok());
+    if let Err(e) = result {
         error!("publish points error: {:?}", e);
     }
 
@@ -1474,6 +1480,50 @@ mod tests {
         let expected = Duration::new(stamp.sec as u64, stamp.nanosec);
         assert!(ts.abs_diff(expected) <= Duration::from_nanos(1), "{ts:?}");
         assert_eq!(sample.payload().to_bytes().as_ref(), &[1u8, 2, 3, 4]);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+    async fn publish_frame_counts_scans() {
+        let session = zenoh::open(test_zenoh_config()).await.unwrap();
+        let key = format!("lidarpub/test/scan_count/{}", std::process::id());
+        let subscriber = session.declare_subscriber(key.clone()).await.unwrap();
+        let publisher = session.declare_publisher(key.clone()).await.unwrap();
+        let ts_id = common::timestamp_id(&session);
+        let args = Args::parse_from(["edgefirst-lidarpub", "--clustering", ""]);
+        let (tx_cluster, _rx_cluster) = kanal::bounded(1);
+        let latest_imu = Mutex::new(None);
+        let frame = sample_frame();
+        let mut scans = common::ScanCounter::new(&key);
+
+        for _ in 0..3 {
+            publish_frame(
+                &frame,
+                &args,
+                &publisher,
+                ts_id,
+                &tx_cluster,
+                &latest_imu,
+                &mut scans,
+            )
+            .await
+            .unwrap();
+        }
+        assert_eq!(scans.to_string(), format!("{key}: published=3 failed=0"));
+        assert_eq!(subscriber.drain().count(), 3);
+
+        session.close().await.unwrap();
+        publish_frame(
+            &frame,
+            &args,
+            &publisher,
+            ts_id,
+            &tx_cluster,
+            &latest_imu,
+            &mut scans,
+        )
+        .await
+        .unwrap();
+        assert_eq!(scans.to_string(), format!("{key}: published=3 failed=1"));
     }
 
     fn ptp_json(port_state: &str, offset: f64) -> serde_json::Value {

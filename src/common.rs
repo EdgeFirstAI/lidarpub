@@ -72,6 +72,52 @@ pub fn zenoh_timestamp(id: TimestampId, stamp: &Time) -> Timestamp {
     Timestamp::new(NTP64::from(time), id)
 }
 
+/// Scans handled between two reports of a [`ScanCounter`].
+const SCAN_REPORT_INTERVAL: u64 = 100;
+
+/// Counts the scans published on one topic since the service started.
+pub struct ScanCounter {
+    topic: String,
+    published: u64,
+    failed: u64,
+}
+
+impl ScanCounter {
+    /// Creates a counter for `topic` with both totals at zero.
+    pub fn new(topic: &str) -> Self {
+        Self {
+            topic: topic.to_string(),
+            published: 0,
+            failed: 0,
+        }
+    }
+
+    /// Counts one scan, as published or as failed. Logs the totals and
+    /// returns true after every 100th scan.
+    pub fn record(&mut self, published: bool) -> bool {
+        if published {
+            self.published += 1;
+        } else {
+            self.failed += 1;
+        }
+        let report = (self.published + self.failed).is_multiple_of(SCAN_REPORT_INTERVAL);
+        if report {
+            tracing::info!("scans {self}");
+        }
+        report
+    }
+}
+
+impl fmt::Display for ScanCounter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}: published={} failed={}",
+            self.topic, self.published, self.failed
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,5 +148,14 @@ mod tests {
             nanosec: 7,
         };
         assert!(round_trip(stamp) <= Duration::from_nanos(8));
+    }
+
+    #[test]
+    fn scan_counter_reports_totals_every_100_scans() {
+        let mut scans = ScanCounter::new("lidar/points");
+        for i in 1..=250u64 {
+            assert_eq!(scans.record(i != 7), i == 100 || i == 200, "scan {i}");
+        }
+        assert_eq!(scans.to_string(), "lidar/points: published=249 failed=1");
     }
 }

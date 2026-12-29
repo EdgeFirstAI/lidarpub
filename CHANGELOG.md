@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The log reports how many scans were published and how many failed on `lidar/points` and `lidar/clusters`, as totals since the service started, after every 100 scans on the topic.
+
 ### Changed
 
 - PointCloud2 field datatypes come from the `edgefirst-schemas` `sensor_msgs::point_field` constants instead of a local enum (EDGEAI-2200).

@@ -142,6 +142,12 @@ Example:
 pipeline avg over 100 frames (24967 pts): valid=0.2ms ground=9.3ms cluster=13.2ms relabel=0.5ms format=3.4ms publish=2.6ms total=29.1ms
 ```
 
+**Scan counts** are logged for each point cloud topic after every 100 scans on it, as totals since the service started. A message that Zenoh drops on the way to a subscriber still counts as published. Example:
+```
+scans lidar/points: published=1200 failed=0
+scans lidar/clusters: published=1187 failed=0
+```
+
 ### Timestamps and PTP Synchronization
 
 Every frame is stamped with its acquisition time in the host `CLOCK_REALTIME` (Unix time) domain, and the Zenoh sample timestamp of every published message equals its `header.stamp`. The stamp comes from one of two sources, chosen per frame and logged at INFO when it changes (`frame stamp source`):

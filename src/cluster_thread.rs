@@ -62,6 +62,7 @@ pub async fn cluster_thread(
     };
 
     let ts_id = common::timestamp_id(&session);
+    let mut scans = common::ScanCounter::new(publ.key_expr());
     let mut ground_filter = GroundFilter::new();
     let ground_thickness_m = args.ground_thickness as f32 / 1000.0;
     let sensor_height_m: Option<f32> = args.sensor_height.map(|h| h as f32 / 1000.0);
@@ -173,6 +174,7 @@ pub async fn cluster_thread(
             Ok(v) => v,
             Err(e) => {
                 error!("Could not encode clustered PCD: {:?}", e);
+                scans.record(false);
                 continue;
             }
         };
@@ -180,7 +182,7 @@ pub async fn cluster_thread(
 
         // ── Stage 6: Publish ────────────────────────────────────────────
         let t0 = Instant::now();
-        info_span!("publish")
+        let published = info_span!("publish")
             .in_scope(|| async {
                 match publ
                     .put(msg)
@@ -188,12 +190,16 @@ pub async fn cluster_thread(
                     .timestamp(common::zenoh_timestamp(ts_id, &time))
                     .await
                 {
-                    Ok(_) => {}
-                    Err(e) => error!("cluster publish error: {:?}", e),
+                    Ok(_) => true,
+                    Err(e) => {
+                        error!("cluster publish error: {:?}", e);
+                        false
+                    }
                 }
             })
             .await;
         let dt_publish = t0.elapsed();
+        scans.record(published);
 
         let dt_total = t_frame.elapsed();
 
