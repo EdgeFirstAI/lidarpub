@@ -234,6 +234,9 @@ fn zenoh_namespace_from(raw: &str) -> String {
     }
 }
 
+/// Batches that each Zenoh link queues at the `DataHigh` priority.
+const POINT_CLOUD_QUEUE_SIZE: usize = 16;
+
 impl From<Args> for Config {
     fn from(args: Args) -> Self {
         let mut config = Config::default();
@@ -268,6 +271,13 @@ impl From<Args> for Config {
 
         config
             .insert_json5("scouting/multicast/interface", &json!("lo").to_string())
+            .unwrap();
+
+        config
+            .insert_json5(
+                "transport/link/tx/queue/size/data_high",
+                &json!(POINT_CLOUD_QUEUE_SIZE).to_string(),
+            )
             .unwrap();
 
         config
@@ -322,6 +332,16 @@ mod tests {
             None => unsafe { std::env::remove_var("LIDAR_TOPIC") },
         }
         result
+    }
+
+    #[test]
+    fn zenoh_config_queues_16_batches_for_point_clouds() {
+        let args = Args::parse_from(["edgefirst-lidarpub"]);
+        let size = Config::from(args)
+            .get_json("transport/link/tx/queue/size")
+            .unwrap();
+        let size: serde_json::Value = serde_json::from_str(&size).unwrap();
+        assert_eq!(size["data_high"], 16);
     }
 
     #[test]

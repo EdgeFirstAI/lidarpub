@@ -276,6 +276,8 @@ The LiDAR data socket requests a 16 MiB receive buffer with `SO_RCVBUFFORCE` (ne
 | `/imu` | Data | Drop |
 | `tf_static` | Background | Drop |
 
+Each subscriber's link queues up to 16 Zenoh batches of at most 64 KiB for the `DataHigh` topics, set in the Zenoh `Config` built by `args.rs`; the other priorities keep Zenoh's default of 2. A message larger than a batch is sent as fragments, one batch each. A cloud of 28,000 points takes 6 batches on `/points` and 8 on `/clusters`. A cloud that needs more than 16 is still sent, but waits for the link to drain while it is queued. When a link's queue is full and does not drain in time, Zenoh drops the message for that link only, without an error. Batches are allocated when first used, up to 1 MiB a link.
+
 ### Topic structure
 
 ```mermaid
@@ -443,6 +445,15 @@ Example:
 
 ```
 pipeline avg over 100 frames (24967 pts): valid=0.2ms ground=9.3ms cluster=13.2ms relabel=0.5ms format=3.4ms publish=2.6ms total=29.1ms
+```
+
+### Scan counts
+
+`common::ScanCounter` counts the scans published on `{lidar_topic}/points` and, with clustering enabled, `{lidar_topic}/clusters`. It logs the totals since the service started at INFO after every 100 scans on the topic. `published` counts messages Zenoh accepted, including any it later drops under congestion. `failed` counts scans that could not be encoded and messages Zenoh refused. Scans the clustering thread drains without processing are in neither count, so `clusters` can be lower than `points`.
+
+```
+scans lidar/points: published=1200 failed=0
+scans lidar/clusters: published=1187 failed=0
 ```
 
 Frame marks in `run_lidar_loop` when `--tracy` is enabled.
