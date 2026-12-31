@@ -3,7 +3,7 @@
 
 use clap::ValueEnum;
 use edgefirst_schemas::builtin_interfaces::Time;
-use std::{fmt, time::Duration};
+use std::{fmt, str::FromStr, time::Duration};
 use zenoh::{
     Session,
     time::{NTP64, Timestamp, TimestampId},
@@ -29,10 +29,10 @@ impl fmt::Display for TimestampMode {
     }
 }
 
-impl TryFrom<&str> for TimestampMode {
-    type Error = String;
+impl FromStr for TimestampMode {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "TIME_FROM_INTERNAL_OSC" => Ok(TimestampMode::Internal),
             "TIME_FROM_SYNC_PULSE_IN" => Ok(TimestampMode::SyncPulse),
