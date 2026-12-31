@@ -75,8 +75,8 @@ tracy-client = { version = "0.19", default-features = false, features = [
     "ondemand",
     "fibers",
 ] }
-ureq = { version = "3", features = ["json"] }
-zenoh = "1.10"
+ureq = { version = "3", default-features = false, features = ["gzip", "json"] }
+zenoh = "1.10.2"
 gethostname = "1.1.0"
 
 [profile.release]

@@ -10,10 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - PointCloud2 field datatypes come from the `edgefirst-schemas` `sensor_msgs::point_field` constants instead of a local enum (EDGEAI-2200).
+- The service talks to an Ouster sensor over `http://` only and no longer follows a redirect from the sensor to HTTPS. At startup, such a redirect stops the service with the error `TlsRequired`.
+- Tracy profiling uses the Tracy 0.15.0 client and needs a profiler of the same version.
 
 ### Removed
 
 - The library's `PointFieldType` enum and its crate-root re-export. Use `edgefirst_schemas::sensor_msgs::point_field` instead (EDGEAI-2200).
+
+### Fixed
+
+- Updated Zenoh to 1.10.2, which fixes a deadlock that could leave the service running but no longer publishing.
+
+### Dependencies
+
+- Updated dependencies to their latest compatible versions, including edgefirst-schemas 4.2.0, tokio 1.55.1 and ureq 3.6.1.
 
 ## [2.5.0] - 2026-10-07
 
